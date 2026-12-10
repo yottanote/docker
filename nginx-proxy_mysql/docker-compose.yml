@@ -1,0 +1,66 @@
+services:
+  nginx-proxy:
+    image: nginxproxy/nginx-proxy:latest
+    container_name: nginx-container
+    volumes:
+      - /var/run/docker.sock:/tmp/docker.sock:ro #proxy
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - ./nginx/html:/usr/share/nginx/html
+      - ./nginx/vhost:/etc/nginx/vhost.d
+      - /var/log/nginx-proxy:/var/log/nginx # Fail2ban用にログを出力する
+    restart: always
+    ports:
+     - "80:80"  #not SSL
+     #- "80:8080"  #not SSL
+     - "443:443" #SSL
+    environment:
+        TZ: Asia/Tokyo
+    # ssl
+    labels:
+      com.github.jrcs.letsencrypt_nginx_proxy_companion.nginx_proxy: "true"
+  letsencrypt-nginx:
+    image: nginxproxy/acme-companion:latest
+    container_name: letsencrypt-nginx-container
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./nginx/certs:/etc/nginx/certs:rw
+      - ./nginx/html:/usr/share/nginx/html
+      - ./nginx/vhost:/etc/nginx/vhost.d
+    restart: always
+    environment:
+      - NGINX_PROXY_CONTAINER=nginx-proxy # volume_fromの代わり
+    #networks:
+    #  - xxx-docker-network
+    depends_on:
+      - nginx-proxy
+  mysql:
+    # image: mysql:latest
+    # mysqlの安定版8.4を使う latastだとver9になるので注意
+    image: mysql:8.4
+    container_name: mysql-container
+    security_opt:
+      - apparmor:unconfined  # 24.04用追加
+    privileged: true         # 24.04用追加 
+    # Fail2ban用にログイン失敗をエラーログに記録させる設定  
+    command: --log-error=/var/log/mysql/error.log --log-error-verbosity=3
+    ports:
+      - 3306:3306
+    volumes:
+      - ./sql/config/initdb.d:/docker-entrypoint-initdb.d
+      - ./sql/data:/var/lib/mysql
+      - ./sql/mysql/my.cnf:/etc/mysql/my.cnf
+      - /var/log/mysql-docker:/var/log/mysql # Fail2ban用にログを出力する
+    restart: always
+    #任意の名前
+    environment:
+      MYSQL_ROOT_PASSWORD: xxxxx
+      MYSQL_DATABASE: xxxxx
+      MYSQL_USER: xxxxx
+      MYSQL_PASSWORD: xxxxx
+      TZ: Asia/Tokyo
+    #USER
+    user: "${UID}:${GID}"
+networks:
+  default:
+    #external:
+    name: XXX-docker-network #任意の名前

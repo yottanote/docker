@@ -1,0 +1,4 @@
+docker設定ファイル
+nginx-proxy_mysql 
+NGINXとMySQLの設定ファィル。
+親ディレクトリ。このネットワーク(ディレクトリ)内にドメイン設定のdocker-composeファィルがあるディレクトリを設置する。
